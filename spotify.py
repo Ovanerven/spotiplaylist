@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 import os
 import requests
 import re
+from bs4 import BeautifulSoup
 
 
 load_dotenv()
@@ -18,13 +19,26 @@ sp = spotipy.Spotify(auth_manager=SpotifyOAuth(
 ),
 retries=3)
 
+def get_preview_mp3(track,filename):
+    id = track['id']
+    track_url = 'https://open.spotify.com/track/' + id
+    r = requests.get(track_url, headers={'User-Agent': 'Mozilla/5.0'})
+    soup = BeautifulSoup(r.text, 'html.parser')
+    tag = soup.find("meta", property="og:audio")['content']
+    if not tag: 
+        return None
+    preview_url = tag
+    
+    # print(preview_url)
+    r = requests.get(preview_url, headers={'User-Agent': 'Mozilla/5.0'})
+    with open(filename + '.mp3', 'wb') as f:
+        f.write(r.content)
+    # return preview_url
+
 results = sp.current_user_saved_tracks(limit = 50)
+
 for idx, item in enumerate(results['items']):
     track = item['track']
-    print(idx, track['artists'][0]['name'], " – ", track['name'])
-
-def get_preview_url(track):
-    page_url = track['external_urls']['spotify']
-    html = requests.get(page_url, headers={'User-Agent': 'Mozilla/5.0'}).text
-    print(html)
-    
+    filename =  track['name'] + '_' + track['artists'][0]['name'].strip() +'.mp3'
+    if not os.path.isfile(filename):
+        get_preview_mp3(track, filename)
